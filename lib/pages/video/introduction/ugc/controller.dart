@@ -58,6 +58,10 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   final Rx<MemberCardInfoData> userStat = MemberCardInfoData().obs;
   // 关注状态 默认未关注
   late final Rx<RelationData> followStatus = Rx(RelationData());
+  int get followAttribute => LocalFavorites.followAttribute(
+    videoDetail.value.owner?.mid,
+    followStatus.value.attribute,
+  );
   late final RxMap staffRelations = {}.obs;
 
   // 是否点踩
@@ -477,28 +481,8 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     if (mid == null) {
       return;
     }
-    int attr = followStatus.value.attribute ?? 0;
-    final locallyFollowed = LocalFavorites.list('users')
-        .any((item) => item.id == '$mid');
-    if (!isLogin) {
-      if (locallyFollowed) {
-        await LocalFavorites.remove('users', mid);
-        followStatus.value.attribute = 0;
-      } else {
-        await LocalFavorites.add(
-          'users',
-          LocalFavorite.fromMap({
-            'id': mid,
-            'title': videoDetail.owner?.name ?? '用户 $mid',
-            'cover': videoDetail.owner?.face,
-          }),
-        );
-        followStatus.value.attribute = 2;
-      }
-      followStatus.refresh();
-      return;
-    }
-    if (attr == 128) {
+    final attr = followStatus.value.attribute ?? 0;
+    if (followAttribute == 128 && isLogin) {
       final res = await VideoHttp.relationMod(
         mid: mid,
         act: 6,
@@ -512,28 +496,23 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
       }
       return;
     } else {
-      RequestUtils.actionRelationMod(
+      await RequestUtils.actionRelationMod(
         context: context,
         mid: mid,
-        isFollow: attr != 0,
+        isFollow: attr != 0 && attr != -1 && attr != 128,
         followStatus: followStatus.value,
+        user: LocalFavorite(
+          id: '$mid',
+          title: videoDetail.owner?.name ?? '用户 $mid',
+          cover: videoDetail.owner?.face,
+        ),
         afterMod: (attribute) {
           followStatus
             ..value.attribute = attribute
             ..refresh();
-          if (attribute != 0 && attribute != 128) {
-            LocalFavorites.add(
-              'users',
-              LocalFavorite.fromMap({
-                'id': mid,
-                'title': videoDetail.owner?.name ?? '用户 $mid',
-                'cover': videoDetail.owner?.face,
-              }),
-            );
-          } else {
-            LocalFavorites.remove('users', mid);
+          if (isLogin) {
+            Timer(const Duration(milliseconds: 500), queryFollowStatus);
           }
-          Timer(const Duration(milliseconds: 500), queryFollowStatus);
         },
       );
     }

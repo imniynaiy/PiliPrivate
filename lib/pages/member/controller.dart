@@ -40,6 +40,8 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
 
   int? isFollowed; // 被关注
   RxInt relation = 0.obs;
+  int get followAttribute =>
+      LocalFavorites.followAttribute(mid, relation.value);
   bool get isFollow {
     final relation = this.relation.value;
     return relation != 0 && relation != 128 && relation != -1;
@@ -251,46 +253,19 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
   Future<void> onFollow(BuildContext context) async {
     if (mid == account.mid) {
       Get.toNamed('/editProfile');
-    } else if (relation.value == 128) {
+    } else if (followAttribute == 128) {
       _onBlock();
     } else {
-      if (!account.isLogin) {
-        final shouldFollow = !isFollow;
-        if (shouldFollow) {
-          await LocalFavorites.add(
-            LocalFavorites.users,
-            LocalFavorite(
-              id: '$mid',
-              title: username ?? '用户 $mid',
-              cover: userAvatar,
-            ),
-          );
-          relation.value = 2;
-        } else {
-          await LocalFavorites.remove(LocalFavorites.users, mid);
-          relation.value = 0;
-        }
-        return;
-      }
-      RequestUtils.actionRelationMod(
+      await RequestUtils.actionRelationMod(
         context: context,
         mid: mid,
         isFollow: isFollow,
-        afterMod: (attribute) {
-          relation.value = attribute;
-          if (attribute != 0 && attribute != 128) {
-            LocalFavorites.add(
-              LocalFavorites.users,
-              LocalFavorite(
-                id: '$mid',
-                title: username ?? '用户 $mid',
-                cover: userAvatar,
-              ),
-            );
-          } else {
-            LocalFavorites.remove(LocalFavorites.users, mid);
-          }
-        },
+        user: LocalFavorite(
+          id: '$mid',
+          title: username ?? '用户 $mid',
+          cover: userAvatar,
+        ),
+        afterMod: (attribute) => relation.value = attribute,
       );
     }
   }

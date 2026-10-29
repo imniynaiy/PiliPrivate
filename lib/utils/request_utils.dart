@@ -17,6 +17,7 @@ import 'package:PiliPlus/http/validate.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/models/login/model.dart';
+import 'package:PiliPlus/models/local_favorite.dart';
 import 'package:PiliPlus/models_new/fav/fav_detail/media.dart';
 import 'package:PiliPlus/models_new/later/list.dart';
 import 'package:PiliPlus/models_new/relation/data.dart';
@@ -30,6 +31,7 @@ import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/local_favorites.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -129,17 +131,39 @@ abstract final class RequestUtils {
     }
   }
 
+  /// [isFollow] describes the account relationship, separate from local follows.
   static Future<void> actionRelationMod({
     required BuildContext context,
     required dynamic mid,
     required bool isFollow,
     required ValueChanged<int>? afterMod,
     RelationData? followStatus,
+    LocalFavorite? user,
   }) async {
     if (mid == null) {
       return;
     }
     feedBack();
+    Future<void> updateLocal(int attribute, {bool notifyRemote = true}) async {
+      if (attribute == 0 || attribute == -1 || attribute == 128) {
+        await LocalFavorites.remove(LocalFavorites.users, mid);
+      } else {
+        await LocalFavorites.add(
+          LocalFavorites.users,
+          user ?? LocalFavorite(id: '$mid', title: '用户 $mid'),
+        );
+      }
+      if (notifyRemote) afterMod?.call(attribute);
+    }
+
+    final locallyFollowed = LocalFavorites.contains(LocalFavorites.users, mid);
+    if (!Accounts.main.isLogin || (locallyFollowed && !isFollow)) {
+      final attribute = locallyFollowed ? 0 : 2;
+      // The local revision updates buttons without changing account status.
+      await updateLocal(attribute, notifyRemote: false);
+      SmartDialog.showToast(attribute == 2 ? '关注成功' : '取消关注成功');
+      return;
+    }
     if (!isFollow) {
       final res = await VideoHttp.relationMod(
         mid: mid,
@@ -148,7 +172,7 @@ abstract final class RequestUtils {
       );
       if (res.isSuccess) {
         SmartDialog.showToast('关注成功');
-        afterMod?.call(2);
+        await updateLocal(2);
       } else {
         res.toast();
       }
@@ -181,7 +205,7 @@ abstract final class RequestUtils {
                   );
                   if (res.isSuccess) {
                     SmartDialog.showToast('$text成功');
-                    afterMod?.call(isSpecialFollowed ? 2 : -10);
+                    await updateLocal(isSpecialFollowed ? 2 : -10);
                   } else {
                     res.toast();
                   }
@@ -223,7 +247,7 @@ abstract final class RequestUtils {
                   );
                   if (result != null) {
                     followStatus!.tag = result.toList();
-                    afterMod?.call(result.contains(-10) ? -10 : 2);
+                    await updateLocal(result.contains(-10) ? -10 : 2);
                   }
                 },
                 child: const Text('设置分组', style: TextStyle(fontSize: 14)),
@@ -238,7 +262,7 @@ abstract final class RequestUtils {
                   );
                   if (res.isSuccess) {
                     SmartDialog.showToast('取消关注成功');
-                    afterMod?.call(0);
+                    await updateLocal(0);
                   } else {
                     res.toast();
                   }

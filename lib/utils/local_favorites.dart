@@ -158,6 +158,13 @@ abstract final class LocalFavorites {
             item.id.endsWith(':$id')),
   );
 
+  /// Local follows take precedence over the account's relationship status.
+  /// Reading the revision keeps buttons in Obx updated after local edits.
+  static int followAttribute(Object? mid, [int? remoteAttribute]) {
+    revision.value;
+    return mid != null && contains(users, mid) ? 2 : remoteAttribute ?? 0;
+  }
+
   static Future<void> add(String type, LocalFavorite item) =>
       addAll(type, [item]);
 

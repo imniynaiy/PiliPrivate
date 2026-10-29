@@ -29,6 +29,8 @@ Tests use Flutter’s `flutter_test` package and end in `_test.dart`; place new 
 - `private-browsing` carries all PiliPrivate customizations (minimal Home/Search surfaces and the persistent device-local library for follows, folders, and collections).
 - To bring upstream updates into the fork, fast-forward `main` from `upstream/main` first, then merge `main` into `private-browsing` (`git merge main`) rather than cherry-picking commits across branches.
 
+Environment exception: this workspace's Linux environment lacks the GTK 3 and Xi development libraries (`gtk+-3.0` and `xi` in `pkg-config`). The `cnativeapi` native-assets build fails before Flutter tests can run. In this environment, skip both focused and full `flutter test` runs until these dependencies are installed; do not repeatedly retry or attempt workarounds. Continue running `flutter analyze` and relevant checks that do not require these libraries, and report Flutter tests as skipped because of the missing dependencies.
+
 ## Commit & Pull Request Guidelines
 
 Recent commit subjects use short imperative phrases, for example `Add device-local follows and favorites`. Keep commits focused and descriptive. Pull requests should explain user-visible changes, list validation commands and results, link related issues when applicable, and include screenshots for UI changes.

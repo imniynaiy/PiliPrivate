@@ -15,6 +15,7 @@ import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models/common/member/user_info_type.dart';
 import 'package:PiliPlus/models/member/info.dart';
+import 'package:PiliPlus/models/local_favorite.dart';
 import 'package:PiliPlus/models_new/space/space_archive/item.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
 import 'package:PiliPlus/pages/fan/view.dart';
@@ -27,10 +28,10 @@ import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
+import 'package:PiliPlus/utils/local_favorites.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -341,48 +342,55 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
         spacing: 8,
         children: [
           Expanded(
-            child: FilledButton.tonal(
-              style: FilledButton.styleFrom(
-                backgroundColor: memberInfoModel.isFollowed == true
-                    ? colorScheme.onInverseSurface
-                    : null,
-                foregroundColor: memberInfoModel.isFollowed == true
-                    ? colorScheme.outline
-                    : null,
-                padding: EdgeInsets.zero,
-                tapTargetSize: .shrinkWrap,
-                visualDensity: const VisualDensity(vertical: -2),
-              ),
-              onPressed: () {
-                if (widget.mid == account.mid) {
-                  Get.toNamed('/editProfile');
-                } else {
-                  if (!account.isLogin) {
-                    SmartDialog.showToast('账号未登录');
-                    return;
+            child: Obx(() {
+              final isFollow =
+                  LocalFavorites.followAttribute(
+                    widget.mid,
+                    memberInfoModel.isFollowed == true ? 2 : 0,
+                  ) ==
+                  2;
+              return FilledButton.tonal(
+                style: FilledButton.styleFrom(
+                  backgroundColor: isFollow
+                      ? colorScheme.onInverseSurface
+                      : null,
+                  foregroundColor: isFollow ? colorScheme.outline : null,
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: .shrinkWrap,
+                  visualDensity: const VisualDensity(vertical: -2),
+                ),
+                onPressed: () {
+                  if (widget.mid == account.mid) {
+                    Get.toNamed('/editProfile');
+                  } else {
+                    RequestUtils.actionRelationMod(
+                      context: context,
+                      mid: widget.mid,
+                      isFollow: memberInfoModel.isFollowed ?? false,
+                      user: LocalFavorite(
+                        id: '${widget.mid}',
+                        title: memberInfoModel.name,
+                        cover: memberInfoModel.face,
+                      ),
+                      afterMod: (attribute) {
+                        _controller
+                          ..userState.value.data.isFollowed = attribute != 0
+                          ..userState.refresh();
+                      },
+                    );
                   }
-                  RequestUtils.actionRelationMod(
-                    context: context,
-                    mid: widget.mid,
-                    isFollow: memberInfoModel.isFollowed ?? false,
-                    afterMod: (attribute) {
-                      _controller
-                        ..userState.value.data.isFollowed = attribute != 0
-                        ..userState.refresh();
-                    },
-                  );
-                }
-              },
-              child: Text(
-                widget.mid == account.mid
-                    ? '编辑资料'
-                    : memberInfoModel.isFollowed == true
-                    ? '已关注'
-                    : '关注',
-                maxLines: 1,
-                style: const TextStyle(fontSize: 14),
-              ),
-            ),
+                },
+                child: Text(
+                  widget.mid == account.mid
+                      ? '编辑资料'
+                      : isFollow
+                      ? '已关注'
+                      : '关注',
+                  maxLines: 1,
+                  style: const TextStyle(fontSize: 14),
+                ),
+              );
+            }),
           ),
           Expanded(
             child: OutlinedButton(

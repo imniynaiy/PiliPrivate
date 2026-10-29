@@ -14,6 +14,7 @@ import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/common/widgets/translucent_column.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
+import 'package:PiliPlus/models/local_favorite.dart';
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/model_result.dart';
 import 'package:PiliPlus/models_new/video/video_detail/data.dart';
 import 'package:PiliPlus/models_new/video/video_detail/desc_v2.dart';
@@ -38,6 +39,7 @@ import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
+import 'package:PiliPlus/utils/local_favorites.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -437,7 +439,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   Widget followButton(BuildContext context) {
     return Obx(
       () {
-        int attr = introController.followStatus.value.attribute ?? 0;
+        final attr = introController.followAttribute;
         return TextButton(
           onPressed: () => introController.actionRelationMod(context),
           style: TextButton.styleFrom(
@@ -833,7 +835,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                 right: -6,
                 child: Obx(
                   () {
-                    if (introController.staffRelations['status'] == true &&
+                    if (LocalFavorites.followAttribute(item.mid) == 0 &&
+                        introController.staffRelations['status'] == true &&
                         introController.staffRelations['${item.mid}'] == null) {
                       return Material(
                         type: .circle,
@@ -844,6 +847,11 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                             context: context,
                             mid: item.mid,
                             isFollow: false,
+                            user: LocalFavorite(
+                              id: '${item.mid}',
+                              title: item.name,
+                              cover: item.face,
+                            ),
                             afterMod: (val) =>
                                 introController.staffRelations['${item.mid}'] =
                                     true,

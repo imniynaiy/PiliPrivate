@@ -23,6 +23,27 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('local follows override remote status and survive reopening', () async {
+    await LocalFavorites.init();
+    expect(LocalFavorites.followAttribute(42), 0);
+    expect(LocalFavorites.followAttribute(42, 4), 4);
+    await LocalFavorites.add(
+      LocalFavorites.users,
+      const LocalFavorite(id: '42', title: 'Local UP'),
+    );
+    await LocalFavorites.box.close();
+    await LocalFavorites.init();
+    for (final remote in [null, -1, 0, 1, 2, 4, 6, 128, -10]) {
+      expect(LocalFavorites.followAttribute(42, remote), 2);
+      expect(LocalFavorites.followAttribute('42', remote), 2);
+    }
+    expect(LocalFavorites.followAttribute(null), 0);
+    expect(LocalFavorites.followAttribute(43), 0);
+    await LocalFavorites.remove(LocalFavorites.users, 42);
+    expect(LocalFavorites.followAttribute(42), 0);
+    expect(LocalFavorites.followAttribute(42, 4), 4);
+  });
+
   test(
     'migration preserves flat videos and initialization is repeatable',
     () async {

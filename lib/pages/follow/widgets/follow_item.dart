@@ -1,7 +1,9 @@
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/models_new/follow/list.dart';
+import 'package:PiliPlus/models/local_favorite.dart';
 import 'package:PiliPlus/pages/share/view.dart' show UserModel;
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/local_favorites.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,26 +27,40 @@ class FollowItem extends StatelessWidget {
     final colorScheme = ColorScheme.of(context);
     Widget? followBtn;
     if (isOwner) {
-      final isFollow = item.attribute != -1;
-      followBtn = FilledButton.tonal(
-        onPressed: () => RequestUtils.actionRelationMod(
-          context: context,
-          mid: item.mid,
-          isFollow: isFollow,
-          afterMod: afterMod,
-        ),
-        style: FilledButton.styleFrom(
-          visualDensity: .compact,
-          tapTargetSize: .shrinkWrap,
-          padding: const .symmetric(horizontal: 15),
-          foregroundColor: isFollow ? colorScheme.outline : null,
-          backgroundColor: isFollow ? colorScheme.onInverseSurface : null,
-        ),
-        child: Text(
-          '${isFollow ? '已' : ''}关注',
-          style: const TextStyle(fontSize: 12),
-        ),
-      );
+      followBtn = Obx(() {
+        final remoteFollow = item.attribute != -1;
+        final isFollow =
+            LocalFavorites.followAttribute(
+              item.mid,
+              remoteFollow ? 2 : 0,
+            ) ==
+            2;
+        return FilledButton.tonal(
+          onPressed: () => RequestUtils.actionRelationMod(
+            context: context,
+            mid: item.mid,
+            isFollow: remoteFollow,
+            user: LocalFavorite(
+              id: '${item.mid}',
+              title: item.uname,
+              cover: item.face,
+              subtitle: item.sign,
+            ),
+            afterMod: afterMod,
+          ),
+          style: FilledButton.styleFrom(
+            visualDensity: .compact,
+            tapTargetSize: .shrinkWrap,
+            padding: const .symmetric(horizontal: 15),
+            foregroundColor: isFollow ? colorScheme.outline : null,
+            backgroundColor: isFollow ? colorScheme.onInverseSurface : null,
+          ),
+          child: Text(
+            '${isFollow ? '已' : ''}关注',
+            style: const TextStyle(fontSize: 12),
+          ),
+        );
+      });
     }
     return Material(
       type: .transparency,

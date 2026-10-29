@@ -2,7 +2,6 @@ import 'package:PiliPlus/pages/local_library/view.dart';
 import 'package:PiliPlus/models/local_favorite.dart';
 import 'package:PiliPlus/pages/dynamics/local_favorites_controller.dart';
 import 'package:PiliPlus/utils/grid.dart';
-import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
@@ -85,75 +84,70 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                     ),
                   );
                 }
-                return refreshIndicator(
-                  onRefresh: _sync,
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        sliver: SliverGrid.builder(
-                          gridDelegate: gridDelegate,
-                          itemCount: items.length,
-                          itemBuilder: (context, itemIndex) {
-                            final item = items[itemIndex];
-                            final id = item.id;
-                            return Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                _entry(type, item),
-                                Align(
-                                  alignment: Alignment.bottomRight,
-                                  child: PopupMenuButton<String>(
-                                    tooltip: '更多操作',
-                                    onSelected: (value) async {
-                                      if (value == 'rename') {
-                                        final name = await localFolderName(
-                                          context,
-                                          initial: LocalFavorites.title(item),
-                                        );
-                                        if (name != null) {
-                                          await LocalFavorites.renameFolder(
-                                            item,
-                                            name,
-                                          );
-                                        }
-                                        return;
-                                      }
-                                      if (value != 'remove') return;
-                                      final confirmed = await showConfirmDialog(
-                                        context: context,
-                                        title: const Text('确认删除'),
-                                        content: const Text(
-                                          '仅移除本地副本；失去所有归属的视频会移入默认收藏夹。',
-                                        ),
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      sliver: SliverGrid.builder(
+                        gridDelegate: gridDelegate,
+                        itemCount: items.length,
+                        itemBuilder: (context, itemIndex) {
+                          final item = items[itemIndex];
+                          final id = item.id;
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _entry(type, item),
+                              Align(
+                                alignment: Alignment.bottomRight,
+                                child: PopupMenuButton<String>(
+                                  tooltip: '更多操作',
+                                  onSelected: (value) async {
+                                    if (value == 'rename') {
+                                      final name = await localFolderName(
+                                        context,
+                                        initial: LocalFavorites.title(item),
                                       );
-                                      if (confirmed) {
-                                        await LocalFavorites.remove(type, id);
+                                      if (name != null) {
+                                        await LocalFavorites.renameFolder(
+                                          item,
+                                          name,
+                                        );
                                       }
-                                    },
-                                    itemBuilder: (context) => [
-                                      if (type != LocalFavorites.users)
-                                        const PopupMenuItem(
-                                          value: 'rename',
-                                          child: Text('重命名'),
-                                        ),
-                                      if (item.id !=
-                                          LocalFavorites.defaultFolder)
-                                        const PopupMenuItem(
-                                          value: 'remove',
-                                          child: Text('移除本地收藏'),
-                                        ),
-                                    ],
-                                  ),
+                                      return;
+                                    }
+                                    if (value != 'remove') return;
+                                    final confirmed = await showConfirmDialog(
+                                      context: context,
+                                      title: const Text('确认删除'),
+                                      content: const Text(
+                                        '仅移除本地副本；失去所有归属的视频会移入默认收藏夹。',
+                                      ),
+                                    );
+                                    if (confirmed) {
+                                      await LocalFavorites.remove(type, id);
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    if (type != LocalFavorites.users)
+                                      const PopupMenuItem(
+                                        value: 'rename',
+                                        child: Text('重命名'),
+                                      ),
+                                    if (item.id != LocalFavorites.defaultFolder)
+                                      const PopupMenuItem(
+                                        value: 'remove',
+                                        child: Text('移除本地收藏'),
+                                      ),
+                                  ],
                                 ),
-                              ],
-                            );
-                          },
-                        ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 );
               });
             }),

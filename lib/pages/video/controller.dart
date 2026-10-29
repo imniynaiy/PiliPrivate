@@ -181,6 +181,16 @@ class VideoDetailController extends GetxController
   ScrollController get effectiveIntroScrollCtr =>
       introScrollCtr ??= ScrollController();
 
+  ScrollController? relatedScrollCtr;
+  ScrollController get effectiveRelatedScrollCtr =>
+      relatedScrollCtr ??= ScrollController();
+
+  late final initialShowComments =
+      Pref.defaultShowComment || args.containsKey(rootRpIdKey);
+
+  int? seasonCid;
+  late final RxInt seasonIndex = 0.obs;
+
   PlayerStatus? playerStatus;
 
   late final scrollKey = GlobalKey<ExtendedNestedScrollViewState>();
@@ -432,9 +442,7 @@ class VideoDetailController extends GetxController
     tabCtr = TabController(
       length: 2,
       vsync: this,
-      initialIndex: Pref.defaultShowComment || args.containsKey(rootRpIdKey)
-          ? 1
-          : 0,
+      initialIndex: !isUgc && initialShowComments ? 1 : 0,
     );
   }
 
@@ -1297,6 +1305,8 @@ class VideoDetailController extends GetxController
     }
     introScrollCtr?.dispose();
     introScrollCtr = null;
+    relatedScrollCtr?.dispose();
+    relatedScrollCtr = null;
     tabCtr.dispose();
     _scrollCtr?.dispose();
     animController

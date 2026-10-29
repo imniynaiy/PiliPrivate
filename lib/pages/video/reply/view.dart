@@ -14,6 +14,8 @@ import 'package:PiliPlus/pages/common/reply/vote/reply_vote_item.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/num_utils.dart';
+import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,11 +25,17 @@ class VideoReplyPanel extends StatefulWidget {
     this.replyLevel = 1,
     required this.heroTag,
     required this.isNested,
+    this.headerSlivers = const [],
+    this.scrollToReplies = false,
+    this.bottomInset = 0,
   });
 
   final int replyLevel;
   final String heroTag;
   final bool isNested;
+  final List<Widget> headerSlivers;
+  final bool scrollToReplies;
+  final double bottomInset;
 
   @override
   State<VideoReplyPanel> createState() => _VideoReplyPanelState();
@@ -45,6 +53,9 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
   @override
   late VideoReplyController controller;
 
+  final _headerKey = GlobalKey();
+  bool _didScrollToReplies = false;
+
   String get heroTag => widget.heroTag;
 
   @override
@@ -57,6 +68,36 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
     if (controller.loadingState.value is Loading) {
       controller.queryData();
     }
+    _scrollToReplies();
+  }
+
+  @override
+  void didUpdateWidget(covariant VideoReplyPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scrollToReplies();
+  }
+
+  void _scrollToReplies() {
+    if (!widget.scrollToReplies || _didScrollToReplies) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _didScrollToReplies) return;
+      final headerContext = _headerKey.currentContext;
+      if (headerContext == null) return;
+      final header = headerContext.findRenderObject() as RenderSliver?;
+      final position = Scrollable.maybeOf(headerContext)?.position;
+      if (header?.geometry == null ||
+          position == null ||
+          !position.hasContentDimensions) {
+        return;
+      }
+      _didScrollToReplies = true;
+      position.jumpTo(
+        header!.geometry!.scrollExtent.clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+    });
   }
 
   @override
@@ -79,17 +120,25 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
             physics: const AlwaysScrollableScrollPhysics(),
             key: const PageStorageKey(_VideoReplyPanelState),
             slivers: [
+              if (widget.headerSlivers.isNotEmpty)
+                SliverMainAxisGroup(
+                  key: _headerKey,
+                  slivers: widget.headerSlivers,
+                ),
               SliverFloatingHeaderWidget(
                 backgroundColor: colorScheme.surface,
                 child: Padding(
                   padding: const .fromLTRB(12, 2.5, 6, 2.5),
                   child: Obx(() {
                     final sortType = controller.sortType.value;
+                    final count = controller.count.value;
                     return Row(
                       mainAxisAlignment: .spaceBetween,
                       children: [
                         Text(
-                          sortType.desc,
+                          widget.headerSlivers.isEmpty
+                              ? sortType.desc
+                              : '评论${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}',
                           style: const TextStyle(fontSize: 13),
                         ),
                         TextButton.icon(
@@ -121,7 +170,10 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
             child: Padding(
               padding: .only(
                 right: kFloatingActionButtonMargin,
-                bottom: kFloatingActionButtonMargin + padding.bottom,
+                bottom:
+                    kFloatingActionButtonMargin +
+                    padding.bottom +
+                    widget.bottomInset,
               ),
               child: FloatingActionButton(
                 heroTag: null,

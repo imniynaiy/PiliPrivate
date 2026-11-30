@@ -8,8 +8,10 @@ import 'package:PiliPlus/pages/common/multi_select/multi_select_controller.dart'
 import 'package:PiliPlus/pages/history/base_controller.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
+import 'package:PiliPlus/utils/local_history.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +24,8 @@ class HistoryController
   late final baseCtr = Get.put(HistoryBaseController());
 
   Account get account => baseCtr.account;
+
+  bool get isLocal => !account.isLogin;
 
   final String? type;
   TabController? tabController;
@@ -66,9 +70,12 @@ class HistoryController
       isEnd = false;
       max = last.history.oid;
       viewAt = last.viewAt;
+      if (isLocal && data.list!.length < 20) {
+        isEnd = true;
+      }
     }
 
-    if (isRefresh && type == null) {
+    if (isRefresh && type == null && !isLocal) {
       final tab = data.tab;
       if (tabs.isEmpty && tab != null && tab.isNotEmpty) {
         tabs.value = tab;
@@ -81,6 +88,10 @@ class HistoryController
 
   // 观看历史暂停状态
   Future<void> historyStatus() async {
+    if (isLocal) {
+      baseCtr.pauseStatus.value = Pref.historyPause;
+      return;
+    }
     final res = await UserHttp.historyStatus(account: account);
     if (res case Success(:final response)) {
       baseCtr.pauseStatus.value = response;
@@ -108,6 +119,16 @@ class HistoryController
   }
 
   Future<void> _onDelete(Set<HistoryItemModel> removeList) async {
+    if (isLocal) {
+      for (final item in removeList) {
+        await LocalHistory.removeByKid(
+          '${item.history.business}_${item.kid}',
+        );
+      }
+      await afterDelete(removeList);
+      SmartDialog.showToast('已删除');
+      return;
+    }
     SmartDialog.showLoading(msg: '请求中');
     final res = await UserHttp.delHistory(
       removeList
@@ -136,12 +157,25 @@ class HistoryController
   }
 
   @override
-  Future<LoadingState<HistoryData>> customGetData() => UserHttp.historyList(
-    type: type ?? 'all',
-    max: max,
-    viewAt: viewAt,
-    account: account,
-  );
+  Future<LoadingState<HistoryData>> customGetData() {
+    if (isLocal) {
+      return Future.value(
+        Success(
+          LocalHistory.list(
+            type: type ?? 'all',
+            offset: (page - 1) * 20,
+            ps: 20,
+          ),
+        ),
+      );
+    }
+    return UserHttp.historyList(
+      type: type ?? 'all',
+      max: max,
+      viewAt: viewAt,
+      account: account,
+    );
+  }
 
   @override
   void onClose() {

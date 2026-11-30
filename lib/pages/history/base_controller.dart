@@ -1,5 +1,6 @@
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/local_history.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -13,6 +14,8 @@ class HistoryBaseController extends GetxController {
   RxInt checkedCount = 0.obs;
 
   final account = Accounts.history;
+
+  bool get isLocal => !account.isLogin;
 
   // 清空观看历史
   void onClearHistory(BuildContext context, VoidCallback onSuccess) {
@@ -32,6 +35,12 @@ class HistoryBaseController extends GetxController {
           TextButton(
             onPressed: () async {
               Get.back();
+              if (isLocal) {
+                await LocalHistory.clear();
+                SmartDialog.showToast('清空观看历史');
+                onSuccess();
+                return;
+              }
               SmartDialog.showLoading(msg: '请求中');
               final res = await UserHttp.clearHistory(account: account);
               SmartDialog.dismiss();
@@ -67,6 +76,16 @@ class HistoryBaseController extends GetxController {
           ),
           TextButton(
             onPressed: () async {
+              if (isLocal) {
+                this.pauseStatus.value = pauseStatus;
+                GStorage.localCache.put(
+                  LocalCacheKey.historyPause,
+                  pauseStatus,
+                );
+                SmartDialog.showToast(pauseStatus ? '暂停观看历史' : '恢复观看历史');
+                Get.back();
+                return;
+              }
               SmartDialog.showLoading(msg: '请求中');
               final res = await UserHttp.pauseHistory(
                 pauseStatus,

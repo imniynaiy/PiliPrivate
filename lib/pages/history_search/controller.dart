@@ -6,6 +6,7 @@ import 'package:PiliPlus/models_new/history/list.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/common/search/common_search_controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/local_history.dart';
 import 'package:flutter/widgets.dart' show Text;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -14,11 +15,24 @@ class HistorySearchController
     extends CommonSearchController<HistoryData, HistoryItemModel>
     with CommonMultiSelectMixin<HistoryItemModel>, DeleteItemMixin {
   @override
-  Future<LoadingState<HistoryData>> customGetData() => UserHttp.searchHistory(
-    pn: page,
-    keyword: editController.value.text,
-    account: account,
-  );
+  Future<LoadingState<HistoryData>> customGetData() {
+    if (!account.isLogin) {
+      return Future.value(
+        Success(
+          LocalHistory.search(
+            keyword: editController.value.text,
+            offset: (page - 1) * 20,
+            ps: 20,
+          ),
+        ),
+      );
+    }
+    return UserHttp.searchHistory(
+      pn: page,
+      keyword: editController.value.text,
+      account: account,
+    );
+  }
 
   @override
   List<HistoryItemModel>? getDataList(HistoryData response) {
@@ -28,6 +42,14 @@ class HistorySearchController
   final account = Accounts.history;
 
   Future<void> onDelHistory(int index, kid, String business) async {
+    if (!account.isLogin) {
+      await LocalHistory.removeByKid('${business}_$kid');
+      loadingState
+        ..value.data!.removeAt(index)
+        ..refresh();
+      SmartDialog.showToast('已删除');
+      return;
+    }
     final res = await UserHttp.delHistory(
       '${business}_$kid',
       account: account,
@@ -49,6 +71,17 @@ class HistorySearchController
       title: const Text('提示'),
       content: const Text('确认删除所选历史记录吗？'),
       onConfirm: () async {
+        if (!account.isLogin) {
+          final removeList = allChecked.toSet();
+          for (final item in removeList) {
+            await LocalHistory.removeByKid(
+              '${item.history.business}_${item.kid}',
+            );
+          }
+          await afterDelete(removeList);
+          SmartDialog.showToast('已删除');
+          return;
+        }
         SmartDialog.showLoading(msg: '请求中');
         final removeList = allChecked.toSet();
         final response = await UserHttp.delHistory(

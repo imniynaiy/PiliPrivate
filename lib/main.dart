@@ -1,4 +1,5 @@
 import 'package:PiliPlus/utils/local_favorites.dart';
+import 'package:PiliPlus/utils/local_history.dart';
 
 import 'dart:io';
 
@@ -100,6 +101,7 @@ void main() async {
   try {
     await GStorage.init();
     await LocalFavorites.init();
+    await LocalHistory.init();
   } catch (e) {
     await Utils.copyText(e.toString(), needToast: false);
     if (kDebugMode) debugPrint('GStorage init error: $e');

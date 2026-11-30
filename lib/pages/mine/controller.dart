@@ -21,6 +21,7 @@ import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
+import 'package:PiliPlus/utils/local_history.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -56,11 +57,8 @@ class MineController extends GetxController with AccountMixin {
     (
       icon: CustomIcons.history,
       title: '观看记录',
-      onTap: () {
-        if (isLogin) {
-          Get.toNamed('/history');
-        }
-      },
+      // Local history is available even without an account.
+      onTap: () => Get.toNamed('/history'),
     ),
     (
       icon: CustomIcons.subscriptions_outlined,
@@ -378,18 +376,30 @@ class HistoryCtr extends CommonListController<HistoryData, HistoryItemModel>
       isEnd = false;
       max = last.history.oid;
       viewAt = last.viewAt;
+      if (!Accounts.history.isLogin && response.list!.length < _ps) {
+        isEnd = true;
+      }
     }
     return response.list;
   }
 
   @override
-  Future<LoadingState<HistoryData>> customGetData() => UserHttp.historyList(
-    type: 'all',
-    viewAt: viewAt,
-    max: max,
-    ps: _ps,
-    account: Accounts.history,
-  );
+  Future<LoadingState<HistoryData>> customGetData() {
+    if (!Accounts.history.isLogin) {
+      return Future.value(
+        Success(
+          LocalHistory.list(type: 'all', offset: (page - 1) * _ps, ps: _ps),
+        ),
+      );
+    }
+    return UserHttp.historyList(
+      type: 'all',
+      viewAt: viewAt,
+      max: max,
+      ps: _ps,
+      account: Accounts.history,
+    );
+  }
 
   @override
   Future<void> onRefresh({bool isManual = true}) {

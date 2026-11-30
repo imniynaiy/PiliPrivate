@@ -15,6 +15,7 @@ import 'package:PiliPlus/pages/common/reply/reply_controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
+import 'package:PiliPlus/utils/local_history.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/url_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -183,6 +184,21 @@ class ArticleController extends CommonDynController
       queryData();
       if (Accounts.heartbeat.isLogin && !Pref.historyPause) {
         VideoHttp.historyReport(aid: commentId, type: 5);
+      } else if (!Accounts.history.isLogin && !Pref.historyPause) {
+        LocalHistory.record(
+          title: summary.title,
+          cover: summary.cover,
+          oid: commentId,
+          bvid: null,
+          cid: null,
+          business: 'article',
+          authorName: summary.author?.name,
+          authorMid: summary.author?.mid,
+          progress: -1,
+          duration: 0,
+          kid: commentId,
+          videos: 1,
+        );
       }
     }
   }

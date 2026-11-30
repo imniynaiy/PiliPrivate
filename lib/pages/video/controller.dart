@@ -56,6 +56,7 @@ import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/extension/nested_scroll_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
+import 'package:PiliPlus/utils/local_history.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -794,6 +795,7 @@ class VideoDetailController extends GetxController
       seasonId: isUgc ? null : seasonId,
       pgcType: isUgc ? null : pgcType,
       videoType: videoType,
+      onLocalHistory: isFileSource ? null : recordLocalHistory,
       onInit: () {
         videoState.value = true;
         setSubtitle(vttSubtitlesIndex.value);
@@ -1273,9 +1275,7 @@ class VideoDetailController extends GetxController
   }
 
   void makeHeartBeat() {
-    if (plPlayerController.enableHeart &&
-        !plPlayerController.playerStatus.isCompleted &&
-        playedTime != null) {
+    if (!plPlayerController.playerStatus.isCompleted && playedTime != null) {
       try {
         plPlayerController.makeHeartBeat(
           data.timeLength != null
@@ -1294,6 +1294,64 @@ class VideoDetailController extends GetxController
           videoType: videoType,
         );
       } catch (_) {}
+    }
+  }
+
+  /// 未登录时将播放进度写入本地观看历史
+  Future<void> recordLocalHistory(int progress) async {
+    try {
+      if (isUgc) {
+        final detail = ugcIntroCtr.videoDetail.value;
+        final part = detail.pages?.firstWhereOrNull((e) => e.cid == cid.value);
+        await LocalHistory.record(
+          title: detail.title,
+          cover: detail.pic,
+          oid: aid,
+          bvid: bvid,
+          cid: cid.value,
+          page: part?.page ?? 1,
+          business: 'archive',
+          authorName: detail.owner?.name,
+          authorMid: detail.owner?.mid,
+          progress: progress,
+          duration: data.timeLength != null
+              ? data.timeLength! ~/ 1000
+              : part?.duration ?? detail.duration ?? 0,
+          videos: detail.videos ?? 1,
+          kid: aid,
+        );
+      } else {
+        final pgcItem = pgcIntroCtr.pgcItem;
+        final episode = pgcIntroCtr.findEpisode(cid.value);
+        final isPugv = videoType == VideoType.pugv;
+        await LocalHistory.record(
+          title: pgcItem.title,
+          cover: episode.cover ?? pgcItem.cover,
+          oid: episode.aid ?? aid,
+          bvid: episode.bvid ?? bvid,
+          cid: cid.value,
+          epid: episode.epId ?? episode.id,
+          page: 1,
+          business: isPugv ? 'cheese' : 'pgc',
+          authorName: pgcItem.upInfo?.uname,
+          authorMid: pgcItem.upInfo?.mid,
+          progress: progress,
+          duration: data.timeLength != null
+              ? data.timeLength! ~/ 1000
+              : isPugv
+              ? episode.duration ?? 0
+              : (episode.duration ?? 0) ~/ 1000,
+          badge: episode.badge,
+          showTitle: episode.showTitle ?? episode.longTitle ?? episode.title,
+          kid: episode.epId ?? episode.id,
+          videos: 1,
+          uri: isPugv
+              ? 'https://www.bilibili.com/cheese/play/ep${episode.id ?? episode.epId}'
+              : null,
+        );
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('recordLocalHistory: $e');
     }
   }
 

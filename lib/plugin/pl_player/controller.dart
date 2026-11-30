@@ -148,6 +148,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   int? _pgcType;
   VideoType _videoType = VideoType.ugc;
   int _heartDuration = 0;
+  void Function(int progress)? _localHistory;
   int? width;
   int? height;
 
@@ -719,6 +720,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     int? seasonId,
     int? pgcType,
     VideoType? videoType,
+    void Function(int progress)? onLocalHistory,
     VoidCallback? onInit,
     Volume? volume,
     bool autoFullScreenFlag = false,
@@ -742,6 +744,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       _epid = epid;
       _seasonId = seasonId;
       _pgcType = pgcType;
+      _localHistory = onLocalHistory;
 
       if (showSeekPreview) {
         _clearPreview();
@@ -1565,10 +1568,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     dynamic pgcType,
     VideoType? videoType,
   }) {
-    if (isLive ||
-        !enableHeart ||
-        progress == 0 ||
-        (playerStatus.isPaused && !isManual)) {
+    if (isLive || progress == 0 || (playerStatus.isPaused && !isManual)) {
+      return null;
+    }
+
+    // 未登录时记录本地观看历史
+    if (!Accounts.history.isLogin && !Pref.historyPause) {
+      return _makeLocalHeartBeat(progress, type: type);
+    }
+
+    if (!enableHeart) {
       return null;
     }
 
@@ -1602,6 +1611,38 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           progress = -1;
         }
         return send();
+    }
+    return null;
+  }
+
+  Future<void>? _makeLocalHeartBeat(
+    int progress, {
+    required HeartBeatType type,
+  }) {
+    final callback = _localHistory;
+    if (callback == null) return null;
+
+    switch (type) {
+      case .playing:
+        if (progress - _heartDuration >= 5) {
+          _heartDuration = progress;
+          callback(progress);
+        }
+        break;
+      case .status:
+        if (progress - _heartDuration >= 2) {
+          _heartDuration = progress;
+          callback(progress);
+        }
+        break;
+      case .completed:
+        if (playerStatus.isCompleted &&
+            (durationInMilliseconds - positionInMilliseconds) <= 1000) {
+          progress = -1;
+        }
+        _heartDuration = progress;
+        callback(progress);
+        break;
     }
     return null;
   }

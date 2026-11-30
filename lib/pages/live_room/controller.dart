@@ -43,6 +43,7 @@ import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/extension/rx_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
+import 'package:PiliPlus/utils/local_history.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -251,6 +252,24 @@ class LiveRoomController extends GetxController
       title.value = response.roomInfo?.title ?? '';
       watchedShow.value = response.watchedShow?.textLarge;
       videoPlayerServiceHandler?.onVideoDetailChange(response, roomId, heroTag);
+      if (!Accounts.history.isLogin && !Pref.historyPause) {
+        final roomInfo = response.roomInfo;
+        LocalHistory.record(
+          title: roomInfo?.title,
+          cover: roomInfo?.cover,
+          oid: roomId,
+          bvid: null,
+          cid: null,
+          business: 'live',
+          authorName: response.anchorInfo?.baseInfo?.uname,
+          authorMid: roomInfo?.uid,
+          progress: -1,
+          duration: 0,
+          kid: roomId,
+          videos: 1,
+          liveStatus: 1,
+        );
+      }
     } else {
       res.toast();
     }

@@ -22,6 +22,13 @@ When changing UI, follow the patterns already used in the surrounding code: reus
 
 Tests use Flutter’s `flutter_test` package and end in `_test.dart`; place new tests under `test/` near the feature they cover. Run focused tests during development, then `flutter test` and `flutter analyze` before submitting. There is no repository-wide coverage threshold.
 
+## Branch & Upstream Workflow
+
+- `upstream` (`https://github.com/bggRGjQaUbCoE/PiliPlus.git`) is the original PiliPlus repository; `origin` (`https://github.com/imniynaiy/PiliPrivate.git`) is this fork.
+- `main` mirrors `upstream/main` via fast-forward pulls (`git pull --ff-only upstream main`) and should remain free of fork-specific changes.
+- `private-browsing` carries all PiliPrivate customizations (minimal Home/Search surfaces and the persistent device-local library for follows, folders, and collections).
+- To bring upstream updates into the fork, fast-forward `main` from `upstream/main` first, then merge `main` into `private-browsing` (`git merge main`) rather than cherry-picking commits across branches.
+
 ## Commit & Pull Request Guidelines
 
 Recent commit subjects use short imperative phrases, for example `Add device-local follows and favorites`. Keep commits focused and descriptive. Pull requests should explain user-visible changes, list validation commands and results, link related issues when applicable, and include screenshots for UI changes.
